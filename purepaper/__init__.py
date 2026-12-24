@@ -2,4 +2,4 @@
 
 APP_NAME = "PurePaper"
 APP_DISPLAY_NAME = "PurePaper 纯净壁纸"
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
