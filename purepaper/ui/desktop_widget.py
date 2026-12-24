@@ -30,28 +30,35 @@ CORNER_LABELS = {
 }
 
 SEARCH_ENGINE_LABELS = {
-    "bing": "Bing 搜索（优先壁纸官方介绍）",
-    "google": "Google 搜索",
+    "bing": "Bing（搜索照片地点与识图）",
+    "google": "Google（搜索照片地点与 Lens 识图）",
 }
 
 
 def build_wallpaper_search_url(item: WallpaperItem, search_engine: str = "bing") -> str:
-    """根据当前壁纸信息与搜索引擎设置，生成跳转搜索 URL."""
+    """优先使用照片真实主体与地点描述构造 Bing/Google 搜索链接（避开 Bing 宽泛节日词链接）."""
     engine = (search_engine or "bing").lower()
-    query_parts = [item.title.strip()]
     desc = (item.description or "").strip()
-    if desc and desc not in item.title:
-        query_parts.append(desc[:80])
-    query = " ".join(p for p in query_parts if p).strip() or "Bing Wallpaper"
+    title = (item.title or "").strip()
+
+    # 优先使用照片具体主体与拍摄地描述（如“圣诞集市上的雪花球，萨尔茨堡，奥地利”）
+    query = desc or title or "Bing Wallpaper"
 
     if engine == "google":
         return f"https://www.google.com/search?q={quote_plus(query)}"
-
-    # Bing 模式优先使用必应官方自带的故事百科链接
-    link = (item.copyright_link or "").strip()
-    if link.startswith("https://www.bing.com/") or link.startswith("http://www.bing.com/"):
-        return link
     return f"https://www.bing.com/search?q={quote_plus(query)}"
+
+
+def build_visual_search_url(item: WallpaperItem, search_engine: str = "bing") -> str:
+    """使用壁纸公网图片链接跳转到 Bing 识图或 Google Lens 进行以图搜图."""
+    engine = (search_engine or "bing").lower()
+    img_url = (item.url_fallback or item.url_uhd or "").strip()
+    if not img_url:
+        return build_wallpaper_search_url(item, search_engine=engine)
+
+    if engine == "google":
+        return f"https://lens.google.com/uploadbyurl?url={quote_plus(img_url)}"
+    return f"https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:{quote_plus(img_url)}"
 
 
 class DesktopWallpaperWidget(QWidget):
@@ -228,13 +235,19 @@ class DesktopWallpaperWidget(QWidget):
         )
         card_layout.addWidget(self._lbl_desc)
 
-        # 底部操作行：了解此图（Bing/Google）+ 上一张/下一张
+        # 底部操作行：了解此图（搜照片地点与主体）+ 识图（以图搜图）+ 上一张/下一张
         bottom_row = QHBoxLayout()
         bottom_row.setSpacing(6)
-        self._btn_search = QPushButton("了解这张图片")
+        self._btn_search = QPushButton("了解此图")
         self._btn_search.setObjectName("SearchBtn")
         self._btn_search.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_search.setToolTip("搜索这张壁纸的拍摄地点与画面内容")
         self._btn_search.clicked.connect(self._open_search)
+
+        self._btn_visual = QPushButton("识图")
+        self._btn_visual.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._btn_visual.setToolTip("以图搜图：直接用这张壁纸在 Bing 识图 / Google Lens 查找来源")
+        self._btn_visual.clicked.connect(self._open_visual_search)
 
         btn_prev = QPushButton("‹")
         btn_prev.setFixedSize(30, 28)
@@ -249,6 +262,7 @@ class DesktopWallpaperWidget(QWidget):
         btn_next.clicked.connect(lambda: self.controller.next_wallpaper())
 
         bottom_row.addWidget(self._btn_search, 1)
+        bottom_row.addWidget(self._btn_visual)
         bottom_row.addWidget(btn_prev)
         bottom_row.addWidget(btn_next)
         card_layout.addLayout(bottom_row)
@@ -343,6 +357,15 @@ class DesktopWallpaperWidget(QWidget):
         if not self._current_item:
             return
         url = build_wallpaper_search_url(
+            self._current_item,
+            search_engine=self.controller.manager.config.search_engine,
+        )
+        webbrowser.open(url)
+
+    def _open_visual_search(self) -> None:
+        if not self._current_item:
+            return
+        url = build_visual_search_url(
             self._current_item,
             search_engine=self.controller.manager.config.search_engine,
         )
