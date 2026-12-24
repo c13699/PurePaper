@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# PyInstaller build artifacts (large binaries should be published via GitHub Releases)
+build/
+dist/
+*.spec
+
+# Local runtime data & IDE
+*.db
+*.sqlite3
+*.log
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
