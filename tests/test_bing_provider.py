@@ -3,7 +3,7 @@
 import unittest
 
 from purepaper.providers.bing import parse_bing_payload
-from purepaper.ui.desktop_widget import build_wallpaper_search_url
+from purepaper.ui.desktop_widget import build_visual_search_url, build_wallpaper_search_url
 
 
 class TestBingProvider(unittest.TestCase):
@@ -36,13 +36,20 @@ class TestBingProvider(unittest.TestCase):
         self.assertEqual(urls[0], item.url_uhd)
         self.assertIn(item.url_fallback, urls)
 
-        # Bing 模式优先走官方故事链接
+        # Bing 模式优先搜索照片具体地点与内容描述，而非宽泛的 copyrightlink
         bing_url = build_wallpaper_search_url(item, "bing")
-        self.assertEqual(bing_url, "https://www.bing.com/search?q=Alps")
+        self.assertTrue(bing_url.startswith("https://www.bing.com/search?q="))
+        self.assertNotEqual(bing_url, "https://www.bing.com/search?q=Alps")
 
         # Google 模式构造 Google 搜索链接
         google_url = build_wallpaper_search_url(item, "google")
         self.assertTrue(google_url.startswith("https://www.google.com/search?q="))
+
+        # 以图搜图（Bing 识图 / Google Lens）
+        bing_vis = build_visual_search_url(item, "bing")
+        self.assertIn("iss=sbi", bing_vis)
+        google_vis = build_visual_search_url(item, "google")
+        self.assertTrue(google_vis.startswith("https://lens.google.com/uploadbyurl?url="))
 
 
 if __name__ == "__main__":
